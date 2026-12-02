@@ -323,6 +323,7 @@ function findHeader(aoa){let best=-1,bs=0;for(let i=0;i<Math.min(aoa.length,40);
 /* side-by-side / stacked blocks: "PART NO" header, group row above (PLAN | ACTUAL), block title + date above that */
 const PNH=/^(part ?no\.?|part ?number|no\.? ?de ?parte|numero de parte|n\/p|p\/n|품번)$/;
 const ACT=/actual|real|result|실적|production|produccion|producido/;
+let DAYYM=null;
 function parseBlocks(aoa,sname,fname,ctx){const heads=[];aoa.forEach((r,ri)=>(r||[]).forEach((v,ci)=>{if(isText(v)&&PNH.test(fold(v)))heads.push({r:ri,c:ci})}));if(!heads.length)return null;
   const out=[];let used=0,info=null;
   heads.forEach(H=>{const row=aoa[H.r]||[];let s=H.c;for(let c=H.c-1;c>=Math.max(0,H.c-3);c--)if(isText(row[c]))s=c;
@@ -333,6 +334,7 @@ function parseBlocks(aoa,sname,fname,ctx){const heads=[];aoa.forEach((r,ri)=>(r|
     if(qc<0)return;
     let bDate=null,title="";for(let k=1;k<=3;k++){const rr=aoa[H.r-k]||[];for(let c=Math.max(0,s-2);c<=Math.min(e,s+3);c++){const v=rr[c];if(v instanceof Date&&!bDate)bDate=parsePeriod(v);else if(isText(v)&&!title&&!ACT.test(fold(v))&&!/plan|daily|result|comentario/.test(fold(v))){const p=parsePeriod(v,ctx);if(p&&!bDate)bDate=p;else if(!p)title=norm(v)}}}
     const tProc=procOf(title);const lineCols=[];for(let c=s;c<H.c;c++)if(KW.line.test(fold(row[c]))||/^line$|^linea$|^machine$|^maquina$|^descrip/.test(fold(row[c])))lineCols.push(c);for(let c=s;c<H.c;c++)if(!lineCols.includes(c))lineCols.push(c);
+    if(DAYYM&&/^\s*\d{1,2}\s*$/.test(sname)&&(!bDate||bDate.k==="d")){const dn=+sname.trim();const fx=new Date(DAYYM[0],DAYYM[1],dn);if(fx.getMonth()===DAYYM[1]&&(!bDate||bDate.d.getDate()!==dn||bDate.d.getMonth()!==DAYYM[1]))bDate=parsePeriod(fx)}
     const per=perKey(bDate)||null;let lastLine="";
     for(let ri=H.r+1;ri<aoa.length;ri++){const r=aoa[ri]||[];if(heads.some(o=>o.r===ri&&o.c===H.c))break;if(isText(r[H.c])&&PNH.test(fold(r[H.c])))break;
       const labs=[];for(let c=s;c<H.c;c++)if(r[c]!=null&&r[c]!=="")labs.push(r[c]);if(labs.some(v=>isText(v)&&TOT.test(fold(v)))||labs.some(v=>isText(v)&&/^(g\.? ?total|day total|grand total)/.test(fold(v))))continue;
@@ -488,7 +490,7 @@ function rebuild(){STATE.recs=[];STATE.locs=[];STATE.unm={};FILES.forEach(F=>{ST
   const pc={};STATE.recs.forEach(r=>{if(!okProc(r.oproc))return;const k=key(r.part);(pc[k]=pc[k]||{})[r.oproc]=(pc[k][r.oproc]||0)+r.q});PARTPROC={};Object.entries(pc).forEach(([k,o])=>{PARTPROC[k]=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]});
   // production: parse sheets, then sum per (per,proc) per file; earlier file in list wins on conflicts
   const per={};const unres={};const conf=[];LAST={};LABS={};
-  FILES.filter(F=>F.kinds.includes("prod")).forEach(F=>{F.agg={};
+  FILES.filter(F=>F.kinds.includes("prod")).forEach(F=>{F.agg={};DAYYM=(()=>{const cnt={};F.sheets.forEach(S=>{if(!S.aoa||!/^\s*\d{1,2}\s*$/.test(S.name))return;let d=null;for(const r of S.aoa.slice(0,6)){for(const v of (r||[]))if(v instanceof Date){d=v;break}if(d)break}if(d){const k=d.getFullYear()+"-"+d.getMonth();cnt[k]=(cnt[k]||0)+1}});const b=Object.entries(cnt).sort((x,y)=>y[1]-x[1])[0];return b?b[0].split("-").map(Number):null})();
     const parsed=F.sheets.map(S=>{S.res=S.pre?{entries:S.pre,layout:"ppt",info:{qty:"PPT",per:[...new Set(S.pre.map(e=>e.per))].filter(p=>/W/.test(p)).join(", "),line:""}}:parseProdSheet(S.aoa,S.name,F.name,S.force);S.tot=S.res.entries.reduce((s,e)=>s+(e.q||0),0);return S});
     const summ=/resumen|summary|total|dashboard|요약|집계|concentrado|grafic|chart/;const others=parsed.filter(S=>S.res.entries.length&&!summ.test(fold(S.name)));
     parsed.forEach(S=>{const ds=[...new Set(S.res.entries.map(e=>e.day).filter(Boolean))];S.day=ds.length===1&&S.res.entries.every(e=>e.day===ds[0])?ds[0]:null});
