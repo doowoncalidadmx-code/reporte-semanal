@@ -513,7 +513,8 @@ function rebuild(){STATE.recs=[];STATE.locs=[];STATE.unm={};FILES.forEach(F=>{ST
   STATE.unres=unres;STATE.conf=conf;STATE.ready=true;
   const weeks=[...new Set(STATE.P.filter(x=>/W\d+$/.test(x.per)&&x.prod).map(x=>x.per))].sort();
   const sw=$("sWeek");const cur=sw.value;sw.textContent="";weeks.slice().reverse().forEach(w=>{const o=document.createElement("option");o.value=w;o.textContent=w.replace("-W"," · W")+"  ("+weekRange(w)+")";sw.appendChild(o)});
-  if(cur&&weeks.includes(cur))sw.value=cur;else{const withScrap=weeks.slice().reverse().find(w=>STATE.recs.some(r=>r.wk===w));if(withScrap)sw.value=withScrap}
+  const lastRep=FILES.filter(F=>F.kinds&&F.kinds.includes("prod")).flatMap(F=>F.sheets||[]).flatMap(S=>S.pre||[]).map(e=>e.per).filter(p=>/W\d+$/.test(p)).sort().pop();const nextRep=lastRep?addWeeks(lastRep,1):null;
+  if(WKUSER&&cur&&weeks.includes(cur))sw.value=cur;else if(nextRep&&weeks.includes(nextRep))sw.value=nextRep;else{const withScrap=weeks.slice().reverse().find(w=>STATE.recs.some(r=>r.wk===w));if(withScrap)sw.value=withScrap}
   sw.disabled=!weeks.length;$("bMake").disabled=!weeks.length||!STATE.recs.length;
   renderFiles();renderProd();if(weeks.length)preview()}
 
@@ -561,7 +562,7 @@ $("fAll").addEventListener("change",e=>{const l=[...e.target.files];e.target.val
 {const dz=$("drop");["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over")}));["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("over")}));dz.addEventListener("drop",e=>{const l=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(l.length)addFiles(l)})}
 $("bExport").addEventListener("click",exportStore);
 $("bClear").addEventListener("click",()=>{if(!confirm(u("clearQ")))return;STORE={};lsSet("rs-store",STORE);rebuild()});
-$("sWeek").addEventListener("change",()=>preview());
+let WKUSER=false;$("sWeek").addEventListener("change",()=>{WKUSER=true;preview()});
 /* ---------- metrics ---------- */
 function events(recs){// fused / welded halves of one assembly in one event count once
   const pc=new Map();recs.forEach(r=>{const asm=(r.proc==="weld"||r.proc==="ens")&&CFG.par[r.part]||r.part;const k=[r.day,r.sh,r.mach,r.def,asm].join("|");let e=pc.get(k);if(!e)pc.set(k,e={def:r.def,cls:r.cls,asm,proc:r.proc,oproc:r.oproc,parts:{},usd:0,ph:[],day:r.day,m:r.omach||r.mach,tm:null});e.parts[r.part]=(e.parts[r.part]||0)+r.q;e.usd+=r.usd;if(r.photo&&!e.ph.includes(r.photo))e.ph.push(r.photo);if(r.tm!=null)e.tm=e.tm==null?r.tm:Math.min(e.tm,r.tm)});
