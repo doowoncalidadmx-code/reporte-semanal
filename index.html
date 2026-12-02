@@ -428,7 +428,7 @@ function parsePpt(buf,fname){const z=XLSX.CFB.read(new Uint8Array(buf),{type:"ar
   let Y=+((fname.match(/20\d\d/)||[])[0]||0),RW=0;const out=[];
   slides.forEach(S=>{const {tbls,texts}=pptText(S.x);const all=texts.join(" ");if(!Y){const m=all.match(/(20\d\d)\s*W\s*\d/);if(m)Y=+m[1]}{const m=all.match(/20\d\d\s*W\s*(\d{1,2})/)||all.match(/\bW(\d{1,2})\s*:/);if(m&&!RW)RW=+m[1]}
     const tb=tbls.find(t=>t.some(r=>/^(생산수량|produccion|production)/.test(fold(r[0]))));if(!tb)return;
-    const title=texts.find(x=>/[▣■]/.test(x))||texts[0]||"";const proc=procOf(title.replace(/[▣■]\s*\d+\.\s*/,"").replace(/공정 품질 현황.*|estado de calidad.*|\(w\d+.*$/i,""));if(!okProc(proc))return;
+    const title=texts.find(x=>/[▣■]/.test(x))||texts[0]||"";const proc=procOf(title.replace(/[▣■]\s*\d+\.\s*/,"").replace(/estado de calidad\s*[–—-]?\s*/i,"").replace(/공정 품질 현황.*|\(w\d+.*$/i,""));if(!okProc(proc))return;
     const hdr=tb[0];const row=re=>tb.find(r=>re.test(fold(r[0])))||[];const R={prod:row(/^(생산수량|produccion|production)/),def:row(/^(불량수량|defectivo|defect)/),ppm:row(/^ppm/),usd:row(/^(금액|\$|usd)/)};
     const val=(k,c)=>num(String(R[k][c]||"").replace(/,/g,""));const cols=[];let ytd=null;
     hdr.forEach((h,c)=>{if(!c)return;const f=fold(h);let m,per=null;
